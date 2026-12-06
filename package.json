@@ -1,0 +1,35 @@
+{
+  "name": "cipherchat-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CipherChat — Full-Stack End-to-End Encrypted Messaging Application (Private by design. Secure by default.)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n SERVER,WEB -c cyan,emerald \"npm run dev --workspace=@cipherchat/server\" \"npm run dev --workspace=@cipherchat/web\"",
+    "build": "npm run build --workspace=@cipherchat/shared && npm run build --workspace=@cipherchat/crypto && npm run build --workspace=@cipherchat/server && npm run build --workspace=@cipherchat/web",
+    "typecheck": "npm run typecheck --workspace=@cipherchat/shared && npm run typecheck --workspace=@cipherchat/crypto && npm run typecheck --workspace=@cipherchat/server && npm run typecheck --workspace=@cipherchat/web",
+    "lint": "npm run lint --workspace=@cipherchat/web",
+    "prisma:generate": "prisma generate --schema=prisma/schema.prisma",
+    "prisma:migrate": "prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:seed": "tsx prisma/seed.ts",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "legacy:dev": "concurrently -n SERVER,CLIENT -c cyan,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\""
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.0",
+    "concurrently": "^9.1.2",
+    "prisma": "^6.6.0",
+    "supertest": "^7.1.0",
+    "@types/supertest": "^6.0.3",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.7"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.6.0"
+  }
+}

@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build & cache outputs
+dist/
+.next/
+out/
+build/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# Local embedded databases & encrypted blob storage
+apps/server/data/
+server/data/
+*.db
+*.db-shm
+*.db-wal
+
+# OS & editor files
+.DS_Store
+Thumbs.db

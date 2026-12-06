@@ -1,0 +1,35 @@
+name: CipherChat CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm run prisma:generate
+
+      - name: Build Shared & Crypto Packages
+        run: npm run build --workspace=@cipherchat/shared && npm run build --workspace=@cipherchat/crypto
+
+      - name: Typecheck All Workspaces
+        run: npm run typecheck
+
+      - name: Run Vitest & Supertest Integration Suite
+        run: npm test
+
+      - name: Build Server & Next.js Web App
+        run: npm run build --workspace=@cipherchat/server && npm run build --workspace=@cipherchat/web

@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --cc-bg: #f8fafc;
+    --cc-surface: #ffffff;
+    --cc-surface-muted: #f1f5f9;
+    --cc-border: #e2e8f0;
+    --cc-text: #0f172a;
+    --cc-text-muted: #475569;
+  }
+
+  .dark {
+    --cc-bg: #0b0e14;
+    --cc-surface: #111622;
+    --cc-surface-muted: #171d2b;
+    --cc-border: #232b3d;
+    --cc-text: #f1f5f9;
+    --cc-text-muted: #94a3b8;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+  }
+
+  body {
+    background-color: var(--cc-bg);
+    color: var(--cc-text);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+.cc-card {
+  background-color: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+}
+
+.cc-muted {
+  background-color: var(--cc-surface-muted);
+}

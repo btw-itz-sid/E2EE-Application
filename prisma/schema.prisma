@@ -1,0 +1,420 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum LastSeenVisibility {
+  EVERYONE
+  CONTACTS
+  NOBODY
+}
+
+enum ContactRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum MemberRole {
+  ADMIN
+  MEMBER
+}
+
+enum MessageType {
+  TEXT
+  ATTACHMENT
+  REPLY
+  SYSTEM
+}
+
+enum ReceiptStatus {
+  SENT
+  DELIVERED
+  READ
+}
+
+enum AbuseReportStatus {
+  OPEN
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id                     String              @id @default(uuid())
+  email                  String              @unique
+  username               String              @unique
+  displayName            String
+  passwordHash           String
+  role                   UserRole            @default(USER)
+  avatarUrl              String?
+  bio                    String              @default("Private by design. Secure by default.")
+  statusText             String              @default("Available")
+  emailVerified          Boolean             @default(false)
+  emailVerifyTokenHash   String?
+  emailVerifyExpiresAt   DateTime?
+  resetPasswordTokenHash String?
+  resetPasswordExpiresAt DateTime?
+  twoFactorEnabled       Boolean             @default(false)
+  twoFactorSecretEnc     String?
+  lastSeenVisibility     LastSeenVisibility  @default(EVERYONE)
+  readReceiptsEnabled    Boolean             @default(true)
+  typingIndicatorsEnabled Boolean            @default(true)
+  isSuspended            Boolean             @default(false)
+  failedLoginAttempts    Int                 @default(0)
+  lockedUntil            DateTime?
+  lastSeenAt             DateTime            @default(now())
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  devices                Device[]
+  sessions               UserSession[]
+  publicKeys             PublicKey[]
+  contactsOwned          Contact[]           @relation("ContactOwner")
+  contactsOf             Contact[]           @relation("ContactPeer")
+  sentContactRequests    ContactRequest[]    @relation("RequestSender")
+  recvContactRequests    ContactRequest[]    @relation("RequestReceiver")
+  conversationsCreated   Conversation[]      @relation("ConversationCreator")
+  memberships            ConversationMember[]
+  sentMessages           EncryptedMessage[]  @relation("MessageSender")
+  receipts               MessageReceipt[]
+  reactions              MessageReaction[]
+  attachmentsUploaded    EncryptedAttachment[]
+  groupEnvelopesRecv     GroupKeyEnvelope[]  @relation("EnvelopeRecipient")
+  notifications          Notification[]
+  blockedByMe            BlockedUser[]       @relation("Blocker")
+  blockedMe              BlockedUser[]       @relation("Blocked")
+  securityEvents         SecurityEvent[]
+  auditLogs              AuditLog[]
+  reportsFiled           AbuseReport[]       @relation("Reporter")
+  reportsAgainst         AbuseReport[]       @relation("ReportedUser")
+
+  @@index([username])
+  @@index([email])
+}
+
+model Device {
+  id          String        @id @default(uuid())
+  userId      String
+  deviceName  String
+  deviceType  String        @default("web")
+  userAgent   String?
+  fingerprint String
+  isActive    Boolean       @default(true)
+  lastActiveAt DateTime     @default(now())
+  createdAt   DateTime      @default(now())
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions    UserSession[]
+  publicKeys  PublicKey[]
+  envelopes   GroupKeyEnvelope[]
+
+  @@unique([userId, fingerprint])
+  @@index([userId])
+}
+
+model UserSession {
+  id               String    @id @default(uuid())
+  userId           String
+  deviceId         String?
+  refreshTokenHash String    @unique
+  ipAddress        String?
+  userAgent        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  lastUsedAt       DateTime  @default(now())
+
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device           Device?   @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model PublicKey {
+  id               String    @id @default(uuid())
+  userId           String
+  deviceId         String
+  ecdhPublicJwk    Json
+  ecdsaPublicJwk   Json
+  fingerprint      String
+  keyVersion       Int       @default(1)
+  isActive         Boolean   @default(true)
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device           Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  messagesSigned   EncryptedMessage[] @relation("SenderPublicKey")
+
+  @@index([userId, isActive])
+  @@index([deviceId, isActive])
+  @@index([fingerprint])
+}
+
+model Contact {
+  id             String   @id @default(uuid())
+  ownerId        String
+  peerId         String
+  nickname       String?
+  verifiedKeyFp  String?
+  verifiedAt     DateTime?
+  createdAt      DateTime @default(now())
+
+  owner          User     @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  peer           User     @relation("ContactPeer", fields: [peerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, peerId])
+  @@index([ownerId])
+}
+
+model ContactRequest {
+  id          String               @id @default(uuid())
+  senderId    String
+  receiverId  String
+  status      ContactRequestStatus @default(PENDING)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  sender      User                 @relation("RequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver    User                 @relation("RequestReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@index([receiverId, status])
+}
+
+model Conversation {
+  id              String           @id @default(uuid())
+  type            ConversationType @default(DIRECT)
+  directPairKey   String?          @unique
+  name            String?
+  avatarUrl       String?
+  description     String?
+  creatorId       String?
+  currentKeyEpoch Int              @default(1)
+  lastMessageAt   DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  creator         User?            @relation("ConversationCreator", fields: [creatorId], references: [id], onDelete: SetNull)
+  members         ConversationMember[]
+  messages        EncryptedMessage[]
+  groupEnvelopes  GroupKeyEnvelope[]
+
+  @@index([type, lastMessageAt])
+}
+
+model ConversationMember {
+  id              String       @id @default(uuid())
+  conversationId  String
+  userId          String
+  role            MemberRole   @default(MEMBER)
+  isArchived      Boolean      @default(false)
+  isMuted         Boolean      @default(false)
+  unreadCount     Int          @default(0)
+  joinedAt        DateTime     @default(now())
+  removedAt       DateTime?
+  minKeyEpoch     Int          @default(1)
+
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, isArchived])
+  @@index([conversationId, removedAt])
+}
+
+model EncryptedMessage {
+  id                 String            @id @default(uuid())
+  conversationId     String
+  senderId           String
+  senderPublicKeyId  String?
+  clientMessageId    String
+  messageType        MessageType       @default(TEXT)
+  ciphertext         String
+  nonce              String
+  signature          String?
+  aad                String
+  encryptionVersion  String            @default("AES-256-GCM-v1")
+  groupKeyEpoch      Int?
+  replyToMessageId   String?
+  isPinned           Boolean           @default(false)
+  editedAt           DateTime?
+  deletedAt          DateTime?
+  createdAt          DateTime          @default(now())
+
+  conversation       Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender             User              @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  senderPublicKey    PublicKey?        @relation("SenderPublicKey", fields: [senderPublicKeyId], references: [id], onDelete: SetNull)
+  replyTo            EncryptedMessage? @relation("MessageReplies", fields: [replyToMessageId], references: [id], onDelete: SetNull)
+  replies            EncryptedMessage[] @relation("MessageReplies")
+  receipts           MessageReceipt[]
+  reactions          MessageReaction[]
+  attachments        EncryptedAttachment[]
+
+  @@unique([senderId, clientMessageId])
+  @@index([conversationId, createdAt])
+  @@index([conversationId, isPinned])
+}
+
+model MessageReceipt {
+  id         String        @id @default(uuid())
+  messageId  String
+  userId     String
+  status     ReceiptStatus @default(SENT)
+  updatedAt  DateTime      @updatedAt
+
+  message    EncryptedMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId, status])
+}
+
+model MessageReaction {
+  id            String   @id @default(uuid())
+  messageId     String
+  userId        String
+  encryptedTag  String
+  nonce         String
+  aad           String
+  createdAt     DateTime @default(now())
+
+  message       EncryptedMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([messageId])
+}
+
+model EncryptedAttachment {
+  id                String            @id @default(uuid())
+  messageId         String?
+  uploaderId        String
+  storageKey        String            @unique
+  encryptedSize     Int
+  sha256Ciphertext  String
+  nonce             String
+  createdAt         DateTime          @default(now())
+
+  message           EncryptedMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  uploader          User              @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([uploaderId])
+}
+
+model GroupKeyEnvelope {
+  id                    String       @id @default(uuid())
+  conversationId        String
+  groupKeyEpoch         Int
+  recipientUserId       String
+  recipientDeviceId     String?
+  senderPublicKeyId     String
+  wrappedKeyCiphertext  String
+  nonce                 String
+  aad                   String
+  createdAt             DateTime     @default(now())
+
+  conversation          Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  recipient             User         @relation("EnvelopeRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  recipientDevice       Device?      @relation(fields: [recipientDeviceId], references: [id], onDelete: SetNull)
+
+  @@unique([conversationId, groupKeyEpoch, recipientUserId])
+  @@index([recipientUserId, conversationId])
+}
+
+model Notification {
+  id          String    @id @default(uuid())
+  userId      String
+  type        String
+  title       String
+  body        String
+  metadata    Json?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model BlockedUser {
+  id          String   @id @default(uuid())
+  blockerId   String
+  blockedId   String
+  createdAt   DateTime @default(now())
+
+  blocker     User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked     User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockerId])
+}
+
+model SecurityEvent {
+  id          String   @id @default(uuid())
+  userId      String?
+  eventType   String
+  severity    String   @default("INFO")
+  ipAddress   String?
+  userAgent   String?
+  details     Json?
+  createdAt   DateTime @default(now())
+
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([eventType, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorId     String?
+  action      String
+  targetType  String?
+  targetId    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  actor       User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}
+
+model AbuseReport {
+  id                  String            @id @default(uuid())
+  reporterId          String
+  reportedUserId      String
+  conversationId      String?
+  messageId           String?
+  reason              String
+  disclosedPlaintext  String?
+  status              AbuseReportStatus @default(OPEN)
+  adminNote           String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  reporter            User              @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUser        User              @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([reportedUserId])
+}
