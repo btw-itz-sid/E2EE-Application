@@ -14,7 +14,7 @@ import { setupSocketServer } from './socket/handlers.js';
 export async function createCipherChatServer(config: AppConfig, options?: { memoryDb?: boolean }) {
   const db = await createDatabase(config, Boolean(options?.memoryDb));
   const cache = createCacheStore(config.REDIS_URL);
-  const storage = createBlobStorage(config);
+  const storage = createBlobStorage(config, db.prisma);
 
   const app = express();
   const server = http.createServer(app);

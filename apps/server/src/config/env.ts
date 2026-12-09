@@ -39,6 +39,7 @@ const EnvSchema = z.object({
   S3_ACCESS_KEY_ID: z.string().optional().default(''),
   S3_SECRET_ACCESS_KEY: z.string().optional().default(''),
   BLOB_STORAGE_DIR: z.string().default(path.resolve(__dirname, '../../data/encrypted-blobs')),
+  BLOB_STORAGE_DRIVER: z.enum(['local', 'postgres']).default('local'),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema>;

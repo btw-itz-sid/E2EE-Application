@@ -17,6 +17,7 @@ test-results/
 .env
 .env.local
 .env.*.local
+.demo/
 
 # Local embedded databases & encrypted blob storage
 apps/server/data/

@@ -5,7 +5,7 @@ test.describe('CipherChat End-to-End Browser Verification', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page.getByText('Private by design. Secure by default.')).toBeVisible();
+    await expect(page.getByText('Private by design. Secure by default.', { exact: true })).toBeVisible();
 
     await page.getByRole('link', { name: /Launch CipherLab Demo/i }).click();
     await expect(page).toHaveURL(/\/cipherlab/);
@@ -52,7 +52,7 @@ test.describe('CipherChat End-to-End Browser Verification', () => {
 
     const secretMsg = `Playwright E2EE Secret ${suffix}`;
     await alicePage.getByPlaceholder('Write an encrypted message...').fill(secretMsg);
-    await alicePage.getByRole('button', { name: /Send/i }).click();
+    await alicePage.getByPlaceholder('Write an encrypted message...').press('Enter');
     await expect(alicePage.getByText(secretMsg)).toBeVisible();
 
     // Verify Bob receives and decrypts the message

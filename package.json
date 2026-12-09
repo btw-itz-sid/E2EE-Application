@@ -8,6 +8,9 @@
     "packages/*"
   ],
   "scripts": {
+    "start:cloud": "node scripts/start-cloud.mjs",
+    "demo": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/demo.ps1",
+    "demo:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/demo.ps1 -Stop",
     "dev": "concurrently -n SERVER,WEB -c cyan,emerald \"npm run dev --workspace=@cipherchat/server\" \"npm run dev --workspace=@cipherchat/web\"",
     "build": "npm run build --workspace=@cipherchat/shared && npm run build --workspace=@cipherchat/crypto && npm run build --workspace=@cipherchat/server && npm run build --workspace=@cipherchat/web",
     "typecheck": "npm run typecheck --workspace=@cipherchat/shared && npm run typecheck --workspace=@cipherchat/crypto && npm run typecheck --workspace=@cipherchat/server && npm run typecheck --workspace=@cipherchat/web",

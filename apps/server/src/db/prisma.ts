@@ -25,14 +25,14 @@ async function bootstrapEmbeddedSchema(pg: PGlite): Promise<void> {
        WHERE table_schema = 'public' AND table_name = 'User'
      ) AS exists;`
   );
-  if (tableCheck.rows[0]?.exists) {
-    return;
+  if (!tableCheck.rows[0]?.exists) {
+    const migrationPath = path.resolve(__dirname, '../../../../prisma/migrations/0001_init/migration.sql');
+    const rawSql = await fs.readFile(migrationPath, 'utf8');
+    await pg.exec(rawSql.replace(/^\uFEFF/, ''));
   }
-
-  const migrationPath = path.resolve(__dirname, '../../../../prisma/migrations/0001_init/migration.sql');
-  const rawSql = await fs.readFile(migrationPath, 'utf8');
-  const sql = rawSql.replace(/^\uFEFF/, '');
-  await pg.exec(sql);
+  // This additive migration is idempotent for existing embedded demo databases.
+  const blobMigrationPath = path.resolve(__dirname, '../../../../prisma/migrations/0002_encrypted_blob_storage/migration.sql');
+  await pg.exec(await fs.readFile(blobMigrationPath, 'utf8'));
 }
 
 export async function createDatabase(config: AppConfig, memoryOnly = false): Promise<DatabaseHandle> {

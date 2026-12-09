@@ -2,15 +2,37 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { AppConfig } from '../config/env.js';
+import type { PrismaClient } from '@prisma/client';
 
 export interface BlobStorageService {
-  mode: 's3' | 'local';
+  mode: 's3' | 'local' | 'postgres';
   putEncryptedBlob(key: string, data: Buffer): Promise<void>;
   getEncryptedBlob(key: string): Promise<Buffer>;
   getTotalBytes(): Promise<number>;
 }
 
-export function createBlobStorage(config: AppConfig): BlobStorageService {
+export function createBlobStorage(config: AppConfig, prisma?: PrismaClient): BlobStorageService {
+  if (config.BLOB_STORAGE_DRIVER === 'postgres') {
+    if (!prisma) throw new Error('PostgreSQL blob storage needs a database client');
+    return {
+      mode: 'postgres',
+      async putEncryptedBlob(key, data) {
+        await prisma.encryptedBlob.upsert({
+          where: { key },
+          create: { key, data: new Uint8Array(data), size: data.length },
+          update: { data: new Uint8Array(data), size: data.length },
+        });
+      },
+      async getEncryptedBlob(key) {
+        const blob = await prisma.encryptedBlob.findUniqueOrThrow({ where: { key } });
+        return Buffer.from(blob.data);
+      },
+      async getTotalBytes() {
+        const result = await prisma.encryptedBlob.aggregate({ _sum: { size: true } });
+        return result._sum.size ?? 0;
+      },
+    };
+  }
   if (config.S3_ENDPOINT && config.S3_ACCESS_KEY_ID && config.S3_SECRET_ACCESS_KEY) {
     const client = new S3Client({
       region: config.S3_REGION,

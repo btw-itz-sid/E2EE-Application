@@ -320,6 +320,14 @@ model EncryptedAttachment {
   @@index([uploaderId])
 }
 
+// Optional database-backed ciphertext storage for hosts without persistent disks.
+model EncryptedBlob {
+  key       String   @id
+  data      Bytes
+  size      Int
+  createdAt DateTime @default(now())
+}
+
 model GroupKeyEnvelope {
   id                    String       @id @default(uuid())
   conversationId        String

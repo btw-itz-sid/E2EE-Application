@@ -11,7 +11,7 @@ export function connectCipherSocket(): Socket {
   const url = process.env.NEXT_PUBLIC_SOCKET_URL || '/';
   socket = io(url, {
     withCredentials: true,
-    transports: ['websocket', 'polling'],
+    transports: ['polling', 'websocket'],
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 800,

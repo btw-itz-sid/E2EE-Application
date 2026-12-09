@@ -13,7 +13,7 @@ import {
   wrapGroupKeyForPeer,
 } from '../../packages/crypto/src/index.ts';
 
-describe('CipherChat Full-Stack Integration Tests', () => {
+describe.each(['local', 'postgres'] as const)('CipherChat Full-Stack Integration Tests (%s blobs)', (blobStorageDriver) => {
   let srv: Awaited<ReturnType<typeof createCipherChatServer>>;
   let baseUrl: string;
 
@@ -23,6 +23,7 @@ describe('CipherChat Full-Stack Integration Tests', () => {
       USE_EMBEDDED_PG: 'true',
       CLIENT_ORIGIN: '*',
       BLOB_STORAGE_DIR: './apps/server/data/test-blobs',
+      BLOB_STORAGE_DRIVER: blobStorageDriver,
     });
     srv = await createCipherChatServer(config, { memoryDb: true });
     await new Promise<void>((resolve) => {
