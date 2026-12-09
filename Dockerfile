@@ -17,6 +17,7 @@ COPY scripts/start-cloud.mjs ./scripts/start-cloud.mjs
 ENV BACKEND_INTERNAL_URL=http://127.0.0.1:4000
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run prisma:generate && npm run build
+COPY scripts/recover-demo-migration.mjs ./scripts/recover-demo-migration.mjs
 
 ENV NODE_ENV=production
 ENV PORT=3000
