@@ -23,7 +23,7 @@ services:
       - key: JWT_REFRESH_SECRET
         generateValue: true
       - key: TOTP_ENCRYPTION_KEY
-        sync: false
+        generateValue: true
       - key: REDIS_URL
         value: ""
       - key: BLOB_STORAGE_DRIVER

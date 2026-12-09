@@ -58,7 +58,7 @@ docker compose up --build
 
 The root `Dockerfile` builds the current monorepo. `scripts/start-cloud.mjs` applies Prisma migrations, starts the API privately on port 4000, and starts Next.js on the host-provided `PORT`. `/api` and `/socket.io` share the frontend's HTTPS origin; `RENDER_EXTERNAL_URL` supplies the allowed origin automatically.
 
-Create a Blueprint from `render.yaml`. It explicitly selects a free web service and a free PostgreSQL database in Singapore. Supply `TOTP_ENCRYPTION_KEY` as 32 random bytes encoded as 64 hexadecimal characters; Render generates both JWT secrets. Configure the health check as `/api/health`. The database's public connection access is disabled; the app uses its internal connection string.
+Create a Blueprint from `render.yaml`. It explicitly selects a free web service and a free PostgreSQL database in Singapore. Render generates the JWT and TOTP secrets; the cloud launcher converts Render's base64 TOTP secret to the app's expected hex format. Configure the health check as `/api/health`. The database's public connection access is disabled; the app uses its internal connection string.
 
 `BLOB_STORAGE_DRIVER=postgres` persists encrypted attachment bytes in PostgreSQL, so files survive free-service restarts alongside users and messages. The database only receives ciphertext. Existing local and S3 storage modes remain available. The local temporary demo database is not copied to the cloud: register fresh demo accounts at the new URL.
 

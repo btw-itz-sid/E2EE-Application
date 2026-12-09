@@ -12,8 +12,12 @@ for (const name of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET']) {
     throw new Error(`${name} must be configured as a random secret of at least 32 characters.`);
   }
 }
-if (!/^[a-f0-9]{64}$/i.test(process.env.TOTP_ENCRYPTION_KEY || '')) {
-  throw new Error('TOTP_ENCRYPTION_KEY must be configured as 64 random hexadecimal characters.');
+const configuredTotpKey = process.env.TOTP_ENCRYPTION_KEY || '';
+// Render generates 256-bit secrets as base64; the app config expects hex.
+const totpKey = /^[A-Za-z0-9+/]{43}=$/.test(configuredTotpKey)
+  ? Buffer.from(configuredTotpKey, 'base64').toString('hex') : configuredTotpKey;
+if (!/^[a-f0-9]{64}$/i.test(totpKey)) {
+  throw new Error('TOTP_ENCRYPTION_KEY must encode 32 random bytes as hex or base64.');
 }
 
 const publicOrigin = process.env.CLIENT_ORIGIN || process.env.RENDER_EXTERNAL_URL ||
@@ -25,7 +29,7 @@ if (process.env.USE_EMBEDDED_PG === 'true' && !process.env.EMBEDDED_PG_DIR) {
   throw new Error('Embedded mode needs EMBEDDED_PG_DIR on a persistent volume.');
 }
 
-const env = { ...process.env, NODE_ENV: 'production', CLIENT_ORIGIN: publicOrigin };
+const env = { ...process.env, NODE_ENV: 'production', CLIENT_ORIGIN: publicOrigin, TOTP_ENCRYPTION_KEY: totpKey };
 const children = [];
 let stopping = false;
 function shutdown(code) {
